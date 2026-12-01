@@ -47,7 +47,8 @@ O backend deve permitir a origem do frontend no CORS; a configuração local já
 | Orçamentos | B4 integrado: mês, criação e edição do limite, consumo e resumo calculados pela API, alertas de 80%/100% e paginação |
 | Resumo por conta | Indicadores em Movimentações, com conta e período aplicados, recebidos da API |
 
-O [contrato B3](docs/DASHBOARD_B3_PROPOSTA.md) foi implementado e integrado pelo PR #20.
+As regras do dashboard, do histórico de transferências e dos orçamentos estão em
+[Funcionalidades e decisões](docs/FUNCIONALIDADES_E_DECISOES.md).
 Execute a versão atual do backend para disponibilizar os endpoints do Dashboard.
 Os gráficos usam Chart.js, carregado junto da rota; as instâncias são destruídas ao trocar dados ou sair da tela.
 
@@ -119,7 +120,7 @@ Ainda não há suíte E2E configurada. Testes em jsdom não comprovam layout, co
 
 ## Conferência manual antes da entrega
 
-Consulte o [registro de validação e pendências de fechamento](docs/FECHAMENTO_VALIDACAO.md)
+Consulte o [registro de validação e pendências de fechamento](docs/VALIDACAO.md)
 para os resultados verificados e os limites da revisão de acessibilidade.
 
 - Verificar menu aberto/recolhido em desktop e menu sobreposto em celular (por exemplo, 1440, 900 e 360 px), sem transbordamento horizontal.

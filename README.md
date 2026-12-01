@@ -7,7 +7,18 @@ Os lançamentos mantêm o histórico; correções podem ser feitas por edição 
 e categoria ou por estorno.
 
 O frontend usa Angular e a API usa Java 24, Spring Boot e PostgreSQL, com autenticação
-JWT. As decisões de arquitetura estão em [DECISOES.md](DECISOES.md).
+JWT.
+
+## Arquitetura do backend
+
+O backend usa arquitetura em camadas e padrões de Domain-Driven Design (DDD).
+`Conta` é a raiz do agregado e impede débitos sem saldo. O objeto de valor
+`Dinheiro` usa `BigDecimal` e exige precisão de centavos.
+
+A separação de responsabilidades segue princípios de Clean Code. Os controllers
+recebem as requisições HTTP, os serviços de aplicação coordenam os casos de uso
+e os repositórios cuidam da persistência. Assim, a regra de saldo pode ser testada
+diretamente em `Conta`. [Decisões de arquitetura](DECISOES.md)
 
 ## Rodar localmente
 
@@ -45,7 +56,8 @@ Para testar o backend, use `./mvnw test` em `backend/api`, com JDK 24 e Docker a
 (`mvnw.cmd test` no Windows). Os testes de integração usam um PostgreSQL isolado.
 A CI executa as verificações de frontend e backend no GitHub.
 
-Mais detalhes estão no [README do frontend](frontend/README.md) e no
-[registro de validação](frontend/docs/FECHAMENTO_VALIDACAO.md).
+Mais detalhes estão no [README do frontend](frontend/README.md), no resumo de
+[funcionalidades e decisões](frontend/docs/FUNCIONALIDADES_E_DECISOES.md) e no
+[registro de validação](frontend/docs/VALIDACAO.md).
 A revisão visual das telas ficou para uma próxima etapa. Para publicar online,
 ainda é preciso configurar a URL da API, o CORS e a hospedagem.
