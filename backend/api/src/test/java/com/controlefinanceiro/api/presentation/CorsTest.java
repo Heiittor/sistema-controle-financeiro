@@ -33,6 +33,16 @@ class CorsTest extends IntegracaoBase {
     }
 
     @Test
+    void devePermitirCabecalhoDeIdempotencia() throws Exception {
+        mockMvc.perform(options("/transferencias")
+                        .header("Origin", "http://localhost:4200")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Idempotency-Key"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Headers", "Idempotency-Key"));
+    }
+
+    @Test
     void devePermitirPreflightDoPatch() throws Exception {
         mockMvc.perform(options("/contas/1/transacoes/1")
                         .header("Origin", "http://localhost:5173")

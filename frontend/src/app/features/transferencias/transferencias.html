@@ -158,8 +158,11 @@
 
           <button mat-flat-button type="submit" [disabled]="enviando()">
             <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-            {{ enviando() ? 'Transferindo...' : 'Transferir' }}
+            {{ enviando() ? 'Transferindo...' : pendente() ? 'Reenviar transferência' : 'Transferir' }}
           </button>
+          @if (pendente() && !enviando()) {
+            <button mat-stroked-button type="button" (click)="liberarFormulario()">Iniciar outra transferência</button>
+          }
         </form>
       }
     </section>

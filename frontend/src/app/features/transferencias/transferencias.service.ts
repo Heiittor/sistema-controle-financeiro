@@ -19,7 +19,9 @@ export class TransferenciasService {
   }
 
   // Uma única chamada: é a API que debita uma conta, credita a outra e grava as duas transações.
-  transferir(dados: NovaTransferencia): Observable<Transferencia> {
-    return this.http.post<Transferencia>(`${this.apiUrl}/transferencias`, dados);
+  transferir(dados: NovaTransferencia, chave: string = crypto.randomUUID()): Observable<Transferencia> {
+    return this.http.post<Transferencia>(`${this.apiUrl}/transferencias`, dados, {
+      headers: { 'Idempotency-Key': chave },
+    });
   }
 }

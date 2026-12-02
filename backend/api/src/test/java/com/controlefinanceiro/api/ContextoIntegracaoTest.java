@@ -16,7 +16,7 @@ class ContextoIntegracaoTest extends IntegracaoBase {
         Integer migracoes = jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success = true", Integer.class);
 
-        assertEquals(8, migracoes);
+        assertEquals(9, migracoes);
         assertEquals("orcamentos", jdbc.queryForObject("SELECT to_regclass('public.orcamentos')::text", String.class));
     }
 }
