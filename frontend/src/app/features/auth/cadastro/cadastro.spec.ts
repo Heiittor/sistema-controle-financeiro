@@ -21,10 +21,10 @@ describe('Cadastro', () => {
     input.dispatchEvent(new Event('input'));
   }
 
-  function preencherEEnviar(): void {
+  function preencherEEnviar(senha = 'senha12345'): void {
     digitar('nome', 'Ana');
     digitar('email', 'ana@teste.com');
-    digitar('senha', 'senha12345');
+    digitar('senha', senha);
     tela().querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   }
@@ -76,14 +76,25 @@ describe('Cadastro', () => {
     preencherEEnviar();
 
     const { corpo, opcoes } = erroApi(400, 'Dados inválidos.', [
-      { campo: 'senha', mensagem: 'A senha deve ter entre 8 e 72 caracteres.' },
+      { campo: 'senha', mensagem: 'A senha deve ter no máximo 72 bytes em UTF-8.' },
     ]);
     backend.expectOne(`${API}/usuarios`).flush(corpo, opcoes);
     fixture.detectChanges();
 
-    expect(tela().textContent).toContain('A senha deve ter entre 8 e 72 caracteres.');
+    expect(tela().textContent).toContain('A senha deve ter no máximo 72 bytes em UTF-8.');
     expect(tela().querySelector('.erro')).toBeNull();
     expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('bloqueia 73 bytes e envia 72 bytes multibyte sem modificar a senha', () => {
+    const senha = ' ' + 'é'.repeat(35) + ' ';
+    preencherEEnviar(senha + 'a');
+    backend.expectNone(`${API}/usuarios`);
+    expect(tela().querySelector('mat-error')?.textContent).toContain('72 bytes em UTF-8');
+    preencherEEnviar(senha);
+    const req = backend.expectOne(`${API}/usuarios`);
+    expect(req.request.body.senha).toBe(senha);
+    req.flush({ id: 1, nome: 'Ana', email: 'ana@teste.com' });
   });
 
   it('409 mostra "e-mail em uso" no campo e-mail', () => {

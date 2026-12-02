@@ -163,11 +163,13 @@
                 <path d="M3 9c5-6 13-5 18 3-2 3-4 5-7 6M6 6l15 15M3 3l3 3m3 11c-3-1-5-3-7-5l2-3" />
                 <path d="M10 10a3 3 0 0 0 4 4m-2-5a3 3 0 0 1 3 3" />
               </svg></button
-            ><mat-hint>Entre 8 e 72 caracteres.</mat-hint>
+            ><mat-hint>Pelo menos 8 caracteres e no máximo 72 bytes em UTF-8.</mat-hint>
             @if (form.controls.senha.hasError('required')) {
               <mat-error>Informe a senha.</mat-error>
             } @else if (form.controls.senha.hasError('minlength')) {
               <mat-error>A senha deve ter pelo menos 8 caracteres.</mat-error>
+            } @else if (form.controls.senha.hasError('limiteBytes')) {
+              <mat-error>A senha deve ter no máximo 72 bytes em UTF-8.</mat-error>
             } @else if (form.controls.senha.hasError('servidor')) {
               <mat-error>{{ form.controls.senha.getError('servidor') }}</mat-error>
             }

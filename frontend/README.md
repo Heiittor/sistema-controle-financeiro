@@ -54,7 +54,9 @@ Os gráficos usam Chart.js, carregado junto da rota; as instâncias são destru�
 
 ## Sessão e segurança
 
-A sessão armazena apenas token e vencimento em `sessionStorage`, para sobreviver à atualização da página.
+A sessão guarda o token e o vencimento em `sessionStorage`. Antes de enviar uma transferência,
+guarda também a chave e os dados do pedido. Após F5 na mesma aba, o usuário pode conferir e
+reenviar o pedido. A confirmação encerra a pendência, e um novo login inicia uma sessão limpa.
 Esse armazenamento é acessível ao JavaScript e não protege contra XSS. Não registre tokens ou senhas em logs.
 Não há refresh token: após expiração ou `401` de uma rota protegida, o usuário precisa entrar novamente.
 O `401` do login permanece um erro de credenciais. O `429` respeita `Retry-After` sem retentativas automáticas.

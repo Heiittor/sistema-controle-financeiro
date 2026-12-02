@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_URL } from '../../core/api/api-url';
+import { SessaoService } from '../../core/sessao/sessao.service';
 import { Transferencias } from './transferencias';
 import { TransferenciasService } from './transferencias.service';
 import { TransferenciaHistorico } from './transferencia.models';
@@ -79,10 +80,7 @@ describe('Transferencias', () => {
     opcoes: { status, statusText: 'erro' },
   });
 
-  beforeEach(() => {
-    // 15:00 UTC de 22/10/2026 = 12:00 em São Paulo.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-10-22T15:00:00Z'));
+  function montarTela(): void {
     TestBed.configureTestingModule({
       imports: [Transferencias],
       providers: [
@@ -98,10 +96,25 @@ describe('Transferencias', () => {
     );
     fixture = TestBed.createComponent(Transferencias);
     fixture.detectChanges();
+  }
+
+  function recarregar(): void {
+    backend.verify();
+    TestBed.resetTestingModule();
+    montarTela();
+    responderContas(CONTAS);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-22T15:00:00Z'));
+    new SessaoService().iniciar('token-ana', 3600);
+    montarTela();
   });
 
   afterEach(() => {
     backend.verify();
+    sessionStorage.clear();
     vi.useRealTimers();
   });
 
@@ -290,15 +303,20 @@ describe('Transferencias', () => {
     expect(tela().querySelector('.erro')).toBeNull();
   });
 
-  it('reenvia a intenção após falha de rede e usa outra chave após a confirmação', () => {
+  it('recupera o pedido no F5, aguarda o usuário e usa outra chave após a confirmação', () => {
     responderContas(CONTAS);
     preencherValido();
     enviar();
     const primeiro = backend.expectOne(`${API}/transferencias`);
     const chave = primeiro.request.headers.get('Idempotency-Key');
     expect(chave).toBeTruthy();
-    primeiro.error(new ProgressEvent('error'));
-    fixture.detectChanges();
+    // A página desapareceu antes de observar qualquer resposta, inclusive um erro.
+    recarregar();
+    expect(primeiro.cancelled).toBe(true);
+    backend.expectNone((req) => req.method === 'POST');
+    expect(texto()).toContain('Resultado desconhecido');
+    expect(texto()).toContain('Reenviar transferência');
+    expect(campo<HTMLInputElement>('descricao').value).toBe('Reserva');
     expect(campo<HTMLInputElement>('valor').disabled).toBe(true);
     enviar();
     const reenvio = backend.expectOne(`${API}/transferencias`);
@@ -306,6 +324,9 @@ describe('Transferencias', () => {
     expect(reenvio.request.body).toEqual(primeiro.request.body);
     reenvio.flush({ ...reenvio.request.body, transferenciaId: 'confirmada' });
     responderContas(CONTAS);
+    expect(TestBed.inject(TransferenciasService).listar).toHaveBeenCalledTimes(2);
+    recarregar();
+    expect(texto()).not.toContain('Reenviar transferência');
     preencherValido();
     enviar();
     const nova = backend.expectOne(`${API}/transferencias`);
@@ -313,6 +334,43 @@ describe('Transferencias', () => {
     expect(nova.request.headers.get('Idempotency-Key')).not.toBe(chave);
     nova.flush({ ...nova.request.body, transferenciaId: 'outra' });
     responderContas(CONTAS);
+  });
+
+  it('não exibe nem reutiliza o pedido em outra sessão', () => {
+    responderContas(CONTAS);
+    preencherValido();
+    enviar();
+    const primeiro = backend.expectOne(`${API}/transferencias`);
+    primeiro.error(new ProgressEvent('error'));
+    const sessao = TestBed.inject(SessaoService);
+    sessao.encerrar();
+    sessao.iniciar('token-beto', 3600);
+    fixture.detectChanges();
+    expect(tela().querySelector('form')).toBeNull();
+    recarregar();
+    expect(texto()).not.toContain('Resultado desconhecido');
+    expect(campo<HTMLInputElement>('descricao').value).toBe('');
+    preencherValido();
+    enviar();
+    const outro = backend.expectOne(`${API}/transferencias`);
+    expect(outro.request.headers.get('Idempotency-Key')).not.toBe(primeiro.request.headers.get('Idempotency-Key'));
+    outro.flush({ ...outro.request.body, transferenciaId: 'outra' });
+    responderContas(CONTAS);
+  });
+
+  it('evita o envio se não puder guardar a chave antes do POST', () => {
+    responderContas(CONTAS);
+    preencherValido();
+    const gravar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Armazenamento indisponível');
+    });
+    try {
+      enviar();
+      backend.expectNone((req) => req.method === 'POST');
+      expect(texto()).toContain('Não foi possível guardar o pedido');
+    } finally {
+      gravar.mockRestore();
+    }
   });
 
   it('inicia outra intenção com os mesmos dados após um timeout', () => {

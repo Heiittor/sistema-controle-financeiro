@@ -51,6 +51,29 @@ class UsuarioControllerTest extends IntegracaoBase {
     }
 
     @Test
+    void deveCadastrarEAutenticarSenhaDe72Bytes() throws Exception {
+        String email = emailUnico();
+        String senha = " " + "é".repeat(35) + " ";
+        mockMvc.perform(post("/usuarios").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("Ana", email, senha)))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"senha\":\"" + senha + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isString());
+    }
+
+    @Test
+    void deveRecusarSenhaDe73BytesNoCampoSenha() throws Exception {
+        String senha = "é".repeat(36) + "a";
+        mockMvc.perform(post("/usuarios").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("Ana", emailUnico(), senha)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos[0].campo").value("senha"))
+                .andExpect(jsonPath("$.campos[0].mensagem").value("A senha deve ter no máximo 72 bytes em UTF-8."));
+    }
+
+    @Test
     void deveRecusarEmailRepetidoMesmoComMaiusculas() throws Exception {
         String email = emailUnico();
 

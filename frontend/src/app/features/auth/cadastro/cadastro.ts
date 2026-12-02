@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -7,6 +7,9 @@ import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { tratarErroDeEnvio } from '../../../shared/forms/erros-do-servidor';
+
+const limiteBCrypt: ValidatorFn = (controle) =>
+  new TextEncoder().encode(controle.value).byteLength > 72 ? { limiteBytes: true } : null;
 
 @Component({
   selector: 'app-cadastro',
@@ -24,7 +27,7 @@ export class Cadastro {
   protected readonly form = inject(NonNullableFormBuilder).group({
     nome: ['', [Validators.required, Validators.maxLength(255)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
-    senha: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
+    senha: ['', [Validators.required, Validators.minLength(8), limiteBCrypt]],
   });
 
   protected readonly enviando = signal(false);
