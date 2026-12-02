@@ -36,7 +36,7 @@
   }
 </section>
 
-@if (estadoContas() === 'pronto') {
+@if (mesmaSessao() && estadoContas() === 'pronto') {
   <div class="paineis">
     <section class="nova-transferencia" aria-labelledby="titulo-nova">
       <header class="titulo-secao">

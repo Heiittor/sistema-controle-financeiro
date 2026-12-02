@@ -15,9 +15,9 @@ public record CadastroUsuarioRequest(
         @Size(max = 255, message = "O e-mail deve ter no máximo 255 caracteres.")
         String email,
 
-        // IMPORTANTE: máximo de 72 porque o BCrypt ignora o que passar disso.
         @NotBlank(message = "A senha é obrigatória.")
-        @Size(min = 8, max = 72, message = "A senha deve ter entre 8 e 72 caracteres.")
+        @Size(min = 8, message = "A senha deve ter pelo menos 8 caracteres.")
+        @LimiteBytesUtf8(max = 72, message = "A senha deve ter no máximo {max} bytes em UTF-8.")
         String senha
 ) {
 

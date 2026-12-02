@@ -7,6 +7,11 @@ export interface NovaTransferencia {
   data: string;
 }
 
+export interface PedidoTransferencia {
+  chave: string;
+  dados: NovaTransferencia;
+}
+
 // O que a API devolve. Os saldos NÃO vêm aqui: o front os consulta de novo em GET /contas.
 export interface Transferencia {
   transferenciaId: string;

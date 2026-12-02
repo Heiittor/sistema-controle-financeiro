@@ -179,6 +179,21 @@ class TransferenciaApiTest extends IntegracaoBase {
     }
 
     @Test
+    void retomaPedidoGravadoMesmoSemReceberAPrimeiraResposta() throws Exception {
+        // A gravação terminou, mas o cliente não recebeu o corpo nem o ID gerado.
+        enviar(ana, chave, contaA1, contaA2, "40.00").andExpect(status().isCreated());
+        conferirOperacoes(1);
+        confirmar(chave);
+        conferirOperacoes(1);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM transacoes WHERE conta_id = ? AND tipo = 'TRANSFERENCIA_SAIDA'",
+                Integer.class, contaA1));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM transacoes WHERE conta_id = ? AND tipo = 'TRANSFERENCIA_ENTRADA'",
+                Integer.class, contaA2));
+    }
+
+    @Test
     void doisPedidosSimultaneosEfetuamUmaTransferencia() throws Exception {
         var inicio = new CyclicBarrier(2);
         Callable<String> enviarSimultaneamente = () -> {
