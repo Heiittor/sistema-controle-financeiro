@@ -1,6 +1,8 @@
 package com.controlefinanceiro.api.presentation;
 
 import com.controlefinanceiro.api.IntegracaoBase;
+import com.controlefinanceiro.api.application.TransferenciaService;
+import com.controlefinanceiro.api.domain.Dinheiro;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +13,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -142,7 +151,98 @@ class TransferenciaApiTest extends IntegracaoBase {
                 .andExpect(status().isUnauthorized());
     }
 
-    // ---- apoio ----
+    private final UUID chave = UUID.randomUUID();
+
+    private ResultActions enviar(Sessao usuario, UUID id, long origem, long destino, String valor) throws Exception {
+        return mockMvc.perform(post("/transferencias").header("Authorization", bearer(usuario))
+                .header("Idempotency-Key", id).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo(origem, destino, valor)));
+    }
+
+    private String confirmar(UUID id) throws Exception {
+        return enviar(ana, id, contaA1, contaA2, "40.00").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private void conferirOperacoes(int quantidade) {
+        conferirSaldo(contaA1, Integer.toString(100 - 40 * quantidade));
+        conferirSaldo(contaA2, Integer.toString(40 * quantidade));
+        assertEquals(2 * quantidade, contarTransferencias());
+        assertEquals(quantidade, jdbc.queryForObject(
+                "SELECT count(*) FROM auditoria WHERE usuario_id = ? AND acao = 'TRANSFERIR'", Integer.class, ana.id()));
+    }
+
+    @Test
+    void reenvioDevolveRespostaOriginal() throws Exception {
+        assertEquals(confirmar(chave), confirmar(chave));
+        conferirOperacoes(1);
+    }
+
+    @Test
+    void doisPedidosSimultaneosEfetuamUmaTransferencia() throws Exception {
+        var inicio = new CyclicBarrier(2);
+        Callable<String> enviarSimultaneamente = () -> {
+            inicio.await(10, TimeUnit.SECONDS);
+            return confirmar(chave);
+        };
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var primeiro = executor.submit(enviarSimultaneamente);
+            var segundo = executor.submit(enviarSimultaneamente);
+            assertEquals(primeiro.get(15, TimeUnit.SECONDS), segundo.get(15, TimeUnit.SECONDS));
+        }
+        conferirOperacoes(1);
+    }
+
+    @Test
+    void mesmaChaveComOutroValorRetornaConflito() throws Exception {
+        confirmar(chave);
+        enviar(ana, chave, contaA1, contaA2, "10").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value("A chave de idempotência já foi usada com outros dados."));
+        conferirOperacoes(1);
+    }
+
+    @Test
+    void outraChavePermiteNovaTransferenciaIdentica() throws Exception {
+        org.junit.jupiter.api.Assertions.assertNotEquals(confirmar(chave), confirmar(UUID.randomUUID()));
+        conferirOperacoes(2);
+    }
+
+    @Test
+    void chavePertenceAoUsuario() throws Exception {
+        confirmar(chave);
+        enviar(beto, chave, contaA1, contaA2, "40.00").andExpect(status().isNotFound());
+        long destino = criar("/contas", beto, "{\"nome\":\"Reserva\"}");
+        long categoria = criar("/categorias", beto, "{\"nome\":\"Renda\",\"tipo\":\"RECEITA\"}");
+        criar("/contas/" + contaDoBeto + "/receitas", beto,
+                "{\"categoriaId\":" + categoria + ",\"descricao\":\"Renda\",\"valor\":50,\"data\":\"2026-10-01\"}");
+        enviar(beto, chave, contaDoBeto, destino, "10").andExpect(status().isCreated());
+        conferirSaldo(contaDoBeto, "40");
+        conferirSaldo(destino, "10");
+    }
+
+    @Test
+    void rollbackDepoisDaAuditoriaDesfazTodaAOperacao(
+            @Autowired TransferenciaService servico, @Autowired TransactionTemplate transacao) throws Exception {
+        transacao.executeWithoutResult(status -> {
+            servico.transferir(ana.id(), contaA1, contaA2, "Reserva", new Dinheiro(new BigDecimal("40")),
+                    LocalDate.of(2026, 10, 5), chave);
+            status.setRollbackOnly();
+        });
+        conferirOperacoes(0);
+        confirmar(chave);
+        conferirOperacoes(1);
+    }
+
+    @Test
+    void falhaReverteReservaESaldos() throws Exception {
+        enviar(ana, chave, contaA1, contaA2, "101").andExpect(status().isUnprocessableEntity());
+        conferirOperacoes(0);
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM pedidos_transferencia WHERE usuario_id = ?",
+                Integer.class, ana.id()));
+        confirmar(chave);
+        conferirOperacoes(1);
+    }
+
     @Test
     void deveListarUmaLinhaPorOperacaoComDirecaoNomesEPaginacaoEstavel() throws Exception {
         String primeira = transferir(ana, contaA1, contaA2, "30.00")

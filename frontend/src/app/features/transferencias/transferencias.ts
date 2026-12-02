@@ -21,6 +21,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { mensagemDeErro } from '../../core/api/mensagem-erro';
 import { formatarData, hojeNegocio } from '../../shared/datas/datas';
 import { tratarErroDeEnvio } from '../../shared/forms/erros-do-servidor';
@@ -29,7 +30,7 @@ import { MoedaPipe } from '../../shared/pipes/moeda-pipe';
 import { Conta } from '../contas/conta.models';
 import { ContasService } from '../contas/contas.service';
 import { LogoBanco } from '../contas/logo-banco';
-import { Transferencia, TransferenciaHistorico } from './transferencia.models';
+import { NovaTransferencia, Transferencia, TransferenciaHistorico } from './transferencia.models';
 import { Pagina } from '../../core/api/pagina';
 import { TransferenciasService } from './transferencias.service';
 
@@ -80,6 +81,7 @@ export class Transferencias {
   });
 
   protected readonly enviando = signal(false);
+  protected readonly pendente = signal<{ chave: string; dados: NovaTransferencia } | null>(null);
   protected readonly erro = signal<string | null>(null);
   // O que a API devolveu na última transferência. A mensagem de sucesso usa isto, e não o que foi digitado.
   protected readonly ultima = signal<Transferencia | null>(null);
@@ -147,7 +149,6 @@ export class Transferencias {
       this.form.markAllAsTouched();
       return;
     }
-    // Sem isto, um duplo clique poderia gerar duas transferências (o backend não tem chave de idempotência).
     if (this.enviando()) {
       return;
     }
@@ -161,17 +162,23 @@ export class Transferencias {
     this.erro.set(null);
     this.ultima.set(null);
 
-    this.api
-      .transferir({
+    const pedido = this.pendente() ?? {
+      chave: crypto.randomUUID(),
+      dados: {
         contaOrigemId: Number(v.contaOrigemId),
         contaDestinoId: Number(v.contaDestinoId),
         descricao: v.descricao,
         valor,
         data: v.data,
-      })
+      },
+    };
+    this.form.disable({ emitEvent: false });
+    this.api
+      .transferir(pedido.dados, pedido.chave)
       .pipe(finalize(() => this.enviando.set(false)))
       .subscribe({
         next: (resposta) => {
+          this.liberarFormulario();
           this.ultima.set(resposta);
           this.diretiva()?.resetForm({
             contaOrigemId: '',
@@ -184,9 +191,30 @@ export class Transferencias {
           this.carregarContas(false);
           this.carregarHistorico(0);
         },
-        // Tentativa falha: o formulário fica como está, para o usuário corrigir.
-        error: (erro: unknown) => this.erro.set(tratarErroDeEnvio(this.form, erro, null)),
+        error: (erro: unknown) => {
+          if (
+            !(erro instanceof HttpErrorResponse) ||
+            erro.status < 400 ||
+            erro.status === 408 ||
+            (erro.status === 429 && this.pendente()) ||
+            erro.status >= 500
+          ) {
+            this.pendente.set(pedido);
+            this.erro.set(
+              'Resultado desconhecido. Reenvie a mesma transferência para confirmar ou consulte o histórico antes de iniciar outra.',
+            );
+            return;
+          }
+          this.liberarFormulario();
+          this.erro.set(tratarErroDeEnvio(this.form, erro, null));
+        },
       });
+  }
+
+  protected liberarFormulario(): void {
+    this.pendente.set(null);
+    this.erro.set(null);
+    this.form.enable({ emitEvent: false });
   }
 
   protected nomeDaConta(id: number): string {

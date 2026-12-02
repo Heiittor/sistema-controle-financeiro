@@ -22,6 +22,8 @@ class DocumentacaoTest extends IntegracaoBase {
                 .andExpect(jsonPath("$.paths['/transferencias']").exists())
                 .andExpect(jsonPath("$.paths['/transferencias'].get").exists())
                 .andExpect(jsonPath("$.paths['/transferencias'].post").exists())
+                .andExpect(jsonPath("$.paths['/transferencias'].post.parameters[?(@.name == 'Idempotency-Key')].in")
+                        .value(org.hamcrest.Matchers.contains("header")))
                 .andExpect(jsonPath("$.paths['/orcamentos'].get").exists())
                 .andExpect(jsonPath("$.paths['/orcamentos'].post").exists())
                 .andExpect(jsonPath("$.paths['/orcamentos/{id}'].patch").exists())

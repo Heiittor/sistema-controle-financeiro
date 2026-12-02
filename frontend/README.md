@@ -103,7 +103,8 @@ Ao atualizar o Angular Build ou o AJV, revise esses overrides: remova-os quando 
 já resolver versões corrigidas e confirme novamente `npm ci`, `npm ls --all`, `npm audit`, testes e build.
 
 As ferramentas de lint também usam um override restrito às versões vulneráveis do `minimatch`
-(`>=7.0.0 <11.0.1`), resolvendo `11.0.5` para corrigir
+(`>=7.0.0 <11.0.1`), resolvendo `11.0.8` para corrigir os avisos de desempenho,
+consumo de memória e escape de padrões, além de
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
 Esse override atravessa uma versão major da dependência transitiva; sua compatibilidade deve
 ser conferida com lint, testes e build. Revise-o ao atualizar ESLint, typescript-eslint ou

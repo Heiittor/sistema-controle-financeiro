@@ -290,6 +290,52 @@ describe('Transferencias', () => {
     expect(tela().querySelector('.erro')).toBeNull();
   });
 
+  it('reenvia a intenção após falha de rede e usa outra chave após a confirmação', () => {
+    responderContas(CONTAS);
+    preencherValido();
+    enviar();
+    const primeiro = backend.expectOne(`${API}/transferencias`);
+    const chave = primeiro.request.headers.get('Idempotency-Key');
+    expect(chave).toBeTruthy();
+    primeiro.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(campo<HTMLInputElement>('valor').disabled).toBe(true);
+    enviar();
+    const reenvio = backend.expectOne(`${API}/transferencias`);
+    expect(reenvio.request.headers.get('Idempotency-Key')).toBe(chave);
+    expect(reenvio.request.body).toEqual(primeiro.request.body);
+    reenvio.flush({ ...reenvio.request.body, transferenciaId: 'confirmada' });
+    responderContas(CONTAS);
+    preencherValido();
+    enviar();
+    const nova = backend.expectOne(`${API}/transferencias`);
+    expect(nova.request.body).toEqual(primeiro.request.body);
+    expect(nova.request.headers.get('Idempotency-Key')).not.toBe(chave);
+    nova.flush({ ...nova.request.body, transferenciaId: 'outra' });
+    responderContas(CONTAS);
+  });
+
+  it('inicia outra intenção com os mesmos dados após um timeout', () => {
+    responderContas(CONTAS);
+    preencherValido();
+    enviar();
+    const primeiro = backend.expectOne(`${API}/transferencias`);
+    primeiro.flush(null, { status: 504, statusText: 'Gateway Timeout' });
+    fixture.detectChanges();
+    const iniciarOutra = Array.from(tela().querySelectorAll('button')).find(
+      (botao) => botao.textContent?.includes('Iniciar outra transferência'),
+    );
+    iniciarOutra!.click();
+    enviar();
+    const outra = backend.expectOne(`${API}/transferencias`);
+    expect(outra.request.body).toEqual(primeiro.request.body);
+    expect(outra.request.headers.get('Idempotency-Key')).not.toEqual(
+      primeiro.request.headers.get('Idempotency-Key'),
+    );
+    outra.flush({ ...outra.request.body, transferenciaId: 'confirmada' });
+    responderContas(CONTAS);
+  });
+
   it('não duplica o envio enquanto a requisição está pendente', () => {
     responderContas(CONTAS);
 

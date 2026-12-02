@@ -6,6 +6,8 @@ import com.controlefinanceiro.api.presentation.dto.HistoricoTransferenciaRespons
 import com.controlefinanceiro.api.presentation.dto.PaginaResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
+import java.util.UUID;
 import io.swagger.v3.oas.annotations.Operation;
 import com.controlefinanceiro.api.domain.Dinheiro;
 import com.controlefinanceiro.api.infrastructure.seguranca.UsuarioAutenticado;
@@ -48,13 +50,17 @@ public class TransferenciaController {
     }
 
     @PostMapping
+    @Operation(summary = "Transferir entre contas próprias", description = "Envie um UUID em Idempotency-Key por operação. "
+            + "Reenvios com a mesma chave e dados retornam o resultado original (201). "
+            + "Outros dados com a mesma chave retornam 409. Sem o cabeçalho, cada pedido cria uma transferência.")
     @ResponseStatus(HttpStatus.CREATED)
     public TransferenciaResponse transferir(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID chave,
             @Valid @RequestBody TransferirRequest request) {
         return TransferenciaResponse.de(transferenciaService.transferir(
                 UsuarioAutenticado.id(jwt),
                 request.contaOrigemId(), request.contaDestinoId(),
-                request.descricao(), new Dinheiro(request.valor()), request.data()));
+                request.descricao(), new Dinheiro(request.valor()), request.data(), chave));
     }
 }
